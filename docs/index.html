@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Download PrivateConnect — Encrypted Messaging</title>
+  <style>
+    :root {
+      --bg-primary: #0B1020;
+      --bg-secondary: #151C36;
+      --purple: #7957FF;
+      --cyan: #36D9FF;
+      --emerald: #2CE69B;
+      --text-primary: #F5F7FF;
+      --text-secondary: #B4BEDC;
+      --glass-bg: rgba(255, 255, 255, 0.08);
+      --glass-border: rgba(255, 255, 255, 0.22);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 18% 18%, rgba(121, 87, 255, 0.32), transparent 46%),
+        radial-gradient(circle at 82% 76%, rgba(54, 217, 255, 0.24), transparent 50%),
+        linear-gradient(155deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      border-radius: 28px;
+      padding: 36px 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+    .pill {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(44, 230, 155, 0.14);
+      border: 1px solid rgba(44, 230, 155, 0.35);
+      color: var(--emerald);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: 32px;
+      letter-spacing: -0.5px;
+      margin-bottom: 8px;
+    }
+    .tagline {
+      color: var(--cyan);
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .desc {
+      color: var(--text-secondary);
+      font-size: 15px;
+      line-height: 1.55;
+      margin-bottom: 26px;
+    }
+    .btn-primary {
+      display: block;
+      width: 100%;
+      padding: 16px 22px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--purple), var(--cyan));
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      text-decoration: none;
+      box-shadow: 0 10px 28px rgba(54, 217, 255, 0.25);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn-primary:hover { transform: translateY(-1px); opacity: 0.95; }
+    .btn-secondary {
+      display: block;
+      width: 100%;
+      margin-top: 12px;
+      padding: 13px 18px;
+      border-radius: 14px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .steps {
+      margin-top: 26px;
+      text-align: left;
+      background: rgba(11, 16, 32, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 16px 18px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+    .steps strong { color: var(--text-primary); }
+    .meta {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      opacity: 0.85;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="pill">End-to-End Encrypted • Zero Phone Numbers</div>
+    <h1>PrivateConnect</h1>
+    <p class="tagline">Chat Freely. Stay Private.</p>
+    <p class="desc">
+      Download the official Android APK directly from GitHub Releases. Sign in with Google without exposing your Gmail address or phone number to other users.
+    </p>
+
+    <a id="downloadApkBtn" class="btn-primary" href="../releases/latest/download/PrivateConnect.apk">
+      Download PrivateConnect.apk
+    </a>
+    <a id="releasesPageBtn" class="btn-secondary" href="../releases/latest">
+      View All GitHub Releases
+    </a>
+
+    <div class="steps">
+      <strong>Quick Android Install:</strong><br />
+      1. Tap <strong>Download PrivateConnect.apk</strong> above.<br />
+      2. Open the APK and enable <em>Install unknown apps</em> if prompted.<br />
+      3. Sign in with Google and claim your unique <strong>@username</strong>.
+    </div>
+
+    <p class="meta">Requires Android 7.0 (API 24) or higher • Built via GitHub Actions</p>
+  </main>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var repo = params.get("repo");
+      if (!repo && window.location.hostname.endsWith(".github.io")) {
+        var owner = window.location.hostname.replace(".github.io", "");
+        var segs = window.location.pathname.split("/").filter(Boolean);
+        if (segs.length > 0) {
+          repo = owner + "/" + segs[0];
+        }
+      }
+      if (repo) {
+        document.getElementById("downloadApkBtn").href =
+          "https://github.com/" + repo + "/releases/latest/download/PrivateConnect.apk";
+        document.getElementById("releasesPageBtn").href =
+          "https://github.com/" + repo + "/releases/latest";
+      }
+    })();
+  </script>
+</body>
+</html>
