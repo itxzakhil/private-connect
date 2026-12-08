@@ -1,0 +1,333 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Owner-only PrivateConnect account storing private Google email and privacy/security preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "privateEmail": { "type": "string" },
+        "privateId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "bio": { "type": "string" },
+        "avatarThumb": { "type": "string" },
+        "avatarColorHex": { "type": "string" },
+        "onboardingCompleted": { "type": "boolean" },
+        "emailVisibility": { "type": "string", "enum": ["nobody"] },
+        "phoneVisibility": { "type": "string", "enum": ["nobody"] },
+        "profilePhotoVisibility": { "type": "string", "enum": ["everyone", "contacts", "nobody"] },
+        "aboutVisibility": { "type": "string", "enum": ["everyone", "contacts", "nobody"] },
+        "lastSeenVisibility": { "type": "string", "enum": ["everyone", "contacts", "nobody"] },
+        "onlineStatusVisibility": { "type": "string", "enum": ["everyone", "contacts", "nobody"] },
+        "readReceiptsEnabled": { "type": "boolean" },
+        "typingIndicatorsEnabled": { "type": "boolean" },
+        "disappearingSeconds": { "type": "integer" },
+        "appLockEnabled": { "type": "boolean" },
+        "biometricEnabled": { "type": "boolean" },
+        "twoStepEnabled": { "type": "boolean" },
+        "securityNotificationsEnabled": { "type": "boolean" },
+        "identityPublicKey": { "type": "string" },
+        "keyFingerprint": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "privateEmail", "privateId", "username", "displayName", "onboardingCompleted", "emailVisibility", "phoneVisibility", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public PrivateConnect identity containing zero PII (no email or phone number).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "privateId": { "type": "string" },
+        "bio": { "type": "string" },
+        "avatarThumb": { "type": "string" },
+        "avatarColorHex": { "type": "string" },
+        "identityPublicKey": { "type": "string" },
+        "keyFingerprint": { "type": "string" },
+        "onlineStatus": { "type": "string", "enum": ["online", "offline", "hidden"] },
+        "lastSeenText": { "type": "string" },
+        "profilePhotoVisibility": { "type": "string", "enum": ["everyone", "contacts", "nobody"] },
+        "aboutVisibility": { "type": "string", "enum": ["everyone", "contacts", "nobody"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "displayName", "privateId", "identityPublicKey", "keyFingerprint", "onlineStatus", "createdAt", "updatedAt"]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Unique lowercase username reservation mapping to internal userId.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "privateId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "privateId", "displayName", "createdAt"]
+    },
+    "PrivateIdReservation": {
+      "title": "PrivateIdReservation",
+      "description": "Unique PC-XXXXXX lookup mapping to internal userId.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "privateId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "privateId", "username", "displayName", "createdAt"]
+    },
+    "ContactEntry": {
+      "title": "ContactEntry",
+      "description": "Accepted username-based contact stored under user's contacts subcollection.",
+      "type": "object",
+      "properties": {
+        "contactUid": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "privateId": { "type": "string" },
+        "avatarColorHex": { "type": "string" },
+        "avatarThumb": { "type": "string" },
+        "identityPublicKey": { "type": "string" },
+        "keyFingerprint": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["contactUid", "username", "displayName", "privateId", "verified", "createdAt", "updatedAt"]
+    },
+    "BlockedEntry": {
+      "title": "BlockedEntry",
+      "description": "Blocked user entry under user's blocked subcollection.",
+      "type": "object",
+      "properties": {
+        "blockedUid": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "privateId": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockedUid", "username", "displayName", "privateId", "createdAt"]
+    },
+    "DeviceSession": {
+      "title": "DeviceSession",
+      "description": "Linked device and identity key record.",
+      "type": "object",
+      "properties": {
+        "deviceName": { "type": "string" },
+        "platform": { "type": "string" },
+        "keyFingerprint": { "type": "string" },
+        "identityPublicKey": { "type": "string" },
+        "activeSession": { "type": "boolean" },
+        "lastActiveAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deviceName", "platform", "keyFingerprint", "identityPublicKey", "activeSession", "lastActiveAt", "createdAt"]
+    },
+    "CallRecord": {
+      "title": "CallRecord",
+      "description": "Call history entry stored per user.",
+      "type": "object",
+      "properties": {
+        "peerUid": { "type": "string" },
+        "peerUsername": { "type": "string" },
+        "peerDisplayName": { "type": "string" },
+        "callType": { "type": "string", "enum": ["audio", "video", "group_audio", "group_video"] },
+        "direction": { "type": "string", "enum": ["outgoing", "incoming", "missed"] },
+        "status": { "type": "string", "enum": ["completed", "missed", "declined", "ended"] },
+        "durationSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["peerUid", "peerUsername", "peerDisplayName", "callType", "direction", "status", "durationSeconds", "createdAt"]
+    },
+    "SafetyReport": {
+      "title": "SafetyReport",
+      "description": "Safety report filed by user.",
+      "type": "object",
+      "properties": {
+        "reportedUid": { "type": "string" },
+        "reportedUsername": { "type": "string" },
+        "reason": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportedUid", "reportedUsername", "reason", "createdAt"]
+    },
+    "ChatRequest": {
+      "title": "ChatRequest",
+      "description": "Username-based chat connection request.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "senderUsername": { "type": "string" },
+        "senderDisplayName": { "type": "string" },
+        "senderPrivateId": { "type": "string" },
+        "recipientUsername": { "type": "string" },
+        "recipientDisplayName": { "type": "string" },
+        "recipientPrivateId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "recipientId", "senderUsername", "senderDisplayName", "senderPrivateId", "recipientUsername", "recipientDisplayName", "recipientPrivateId", "status", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct or group conversation metadata.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["direct", "group"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "avatarColorHex": { "type": "string" },
+        "avatarThumb": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "adminUids": { "type": "array" },
+        "memberLabels": { "type": "object" },
+        "createdBy": { "type": "string" },
+        "lastMessagePreview": { "type": "string" },
+        "lastMessageSenderId": { "type": "string" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "archivedBy": { "type": "array" },
+        "mutedBy": { "type": "array" },
+        "pinnedMessageId": { "type": "string" },
+        "disappearingSeconds": { "type": "integer" },
+        "inviteCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "title", "memberUids", "adminUids", "memberLabels", "createdBy", "lastMessagePreview", "lastMessageAt", "archivedBy", "mutedBy", "disappearingSeconds", "createdAt", "updatedAt"]
+    },
+    "EncryptedMessage": {
+      "title": "EncryptedMessage",
+      "description": "End-to-end encrypted message payload; plaintext is never stored on server.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderUsername": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "ciphertext": { "type": "string" },
+        "iv": { "type": "string" },
+        "ephemeralPublicKey": { "type": "string" },
+        "wrappedKeys": { "type": "object" },
+        "messageKind": { "type": "string", "enum": ["text", "image", "video", "document", "voice", "sticker", "gif", "system"] },
+        "reactions": { "type": "object" },
+        "readBy": { "type": "array" },
+        "deliveredTo": { "type": "array" },
+        "replyToId": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "edited": { "type": "boolean" },
+        "deletedForEveryone": { "type": "boolean" },
+        "disappearingAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderUsername", "memberUids", "ciphertext", "iv", "ephemeralPublicKey", "wrappedKeys", "messageKind", "reactions", "readBy", "deliveredTo", "pinned", "edited", "deletedForEveryone", "createdAt", "updatedAt"]
+    },
+    "StatusUpdate": {
+      "title": "StatusUpdate",
+      "description": "24-hour disappearing status/story update.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "audienceUids": { "type": "array" },
+        "statusType": { "type": "string", "enum": ["text", "photo", "video"] },
+        "textContent": { "type": "string" },
+        "mediaThumb": { "type": "string" },
+        "backgroundHex": { "type": "string" },
+        "viewerUids": { "type": "array" },
+        "reactions": { "type": "object" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "displayName", "audienceUids", "statusType", "viewerUids", "reactions", "expiresAt", "createdAt", "updatedAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "Real-time Firestore call signaling session.",
+      "type": "object",
+      "properties": {
+        "callerId": { "type": "string" },
+        "callerUsername": { "type": "string" },
+        "callerDisplayName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "callType": { "type": "string", "enum": ["audio", "video", "group_audio", "group_video"] },
+        "status": { "type": "string", "enum": ["ringing", "connected", "ended", "declined"] },
+        "mutedUids": { "type": "array" },
+        "cameraOffUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callerId", "callerUsername", "callerDisplayName", "participantUids", "callType", "status", "mutedUids", "cameraOffUids", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private owner-only user account and privacy settings."
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public identity and E2EE public key metadata without PII."
+    },
+    "/usernames/{username}": {
+      "schema": { "$ref": "#/entities/UsernameReservation" },
+      "description": "Unique username reservation index."
+    },
+    "/private_ids/{privateId}": {
+      "schema": { "$ref": "#/entities/PrivateIdReservation" },
+      "description": "Unique PrivateConnect ID (PC-XXXXXX) lookup index."
+    },
+    "/users/{userId}/contacts/{contactUid}": {
+      "schema": { "$ref": "#/entities/ContactEntry" },
+      "description": "User's accepted contacts."
+    },
+    "/users/{userId}/blocked/{blockedUid}": {
+      "schema": { "$ref": "#/entities/BlockedEntry" },
+      "description": "User's blocked accounts."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceSession" },
+      "description": "User's linked devices and identity key fingerprints."
+    },
+    "/users/{userId}/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallRecord" },
+      "description": "User's personal call history."
+    },
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SafetyReport" },
+      "description": "User's safety reports."
+    },
+    "/chat_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/ChatRequest" },
+      "description": "Username-based chat connection requests."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Direct and group conversations."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/EncryptedMessage" },
+      "description": "End-to-end encrypted messages."
+    },
+    "/statuses/{statusId}": {
+      "schema": { "$ref": "#/entities/StatusUpdate" },
+      "description": "24-hour status updates."
+    },
+    "/call_sessions/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "Real-time call signaling sessions."
+    }
+  }
+}

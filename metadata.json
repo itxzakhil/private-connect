@@ -1,0 +1,6 @@
+{
+  "name": "PrivateConnect",
+  "description": "Privacy-first social connection app with mandatory Google Sign-In, unique username identity, and private messaging.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
