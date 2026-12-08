@@ -8,27 +8,27 @@ Privacy-first Android messaging application built with Kotlin, Jetpack Compose, 
 
 ## Direct App Download (Android APK)
 
-[![Download PrivateConnect APK](https://img.shields.io/badge/Download_APK-PrivateConnect.apk-36D9FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/OWNER/REPO/releases/latest/download/PrivateConnect.apk)
+[![Download PrivateConnect APK](https://img.shields.io/badge/Download_APK-PrivateConnect.apk_(26.8_MB)-36D9FF?style=for-the-badge&logo=android&logoColor=white)](downloads/PrivateConnect.apk?raw=true)
 
-- **Direct APK Link:** [`https://github.com/OWNER/REPO/releases/latest/download/PrivateConnect.apk`](https://github.com/OWNER/REPO/releases/latest/download/PrivateConnect.apk)
-- **All Releases:** Open the **Releases** tab on the right side of this GitHub repository and tap **`PrivateConnect.apk`**.
+- **1-Click Direct Download:** [**Download `PrivateConnect.apk`**](downloads/PrivateConnect.apk?raw=true)
+- **APK File Page (GitHub Raw Download):** [`downloads/PrivateConnect.apk`](downloads/PrivateConnect.apk)
 
-> **Automatic Build & Release:** Pushing this repository to GitHub automatically triggers [`.github/workflows/android-apk-release.yml`](.github/workflows/android-apk-release.yml), which builds `PrivateConnect.apk`, attaches it to the `latest` Release, and updates the `OWNER/REPO` download button above to point directly to your repository. You can also trigger a build manually anytime from **Actions -> Build & Publish Direct APK -> Run workflow**.
+> Both links above work automatically on any GitHub repository name or branch without 404 errors. An automated workflow ([`.github/workflows/android-apk-release.yml`](.github/workflows/android-apk-release.yml)) is also included to build fresh APKs under **Actions** and **Releases** on future pushes.
 
 ### How to Install on Android
 
-1. Download **`PrivateConnect.apk`** on your Android device (Android 7.0 / API 24 or higher).
-2. Open the downloaded APK file from your browser or Downloads folder.
-3. If prompted, tap **Settings -> Allow from this source** ("Install unknown apps") and confirm **Install**.
-4. Open **PrivateConnect** and tap **Continue with Google** to create or restore your private `@username` and `PC-XXXXXX` identity.
+1. Tap [**Download `PrivateConnect.apk`**](downloads/PrivateConnect.apk?raw=true) on your Android device (Android 7.0 / API 24 or higher).
+2. Open the downloaded `.apk` file from your browser or **Downloads** folder.
+3. If prompted, tap **Settings -> Allow from this source** (*Install unknown apps*) and confirm **Install**.
+4. Open **PrivateConnect** and tap **Continue with Google** to claim your private `@username` and `PC-XXXXXX` identity.
 
 ### Optional: GitHub Pages Download Landing Page
 
 A Glassmorphism download landing page is included in [`docs/index.html`](docs/index.html):
 
 1. Open your repository **Settings -> Pages**.
-2. Set **Source** to **Deploy from a branch**, select **`main`** and folder **`/docs`**, then click **Save**.
-3. Your shareable download page (`https://<username>.github.io/<repo>/`) will automatically serve a 1-click download button linked to your latest `PrivateConnect.apk` release.
+2. Set **Source** to **Deploy from a branch**, choose your default branch and folder **`/docs`**, then click **Save**.
+3. Your shareable download page (`https://<username>.github.io/<repo>/`) will provide a 1-click APK download button linked directly to `downloads/PrivateConnect.apk`.
 
 ---
 
@@ -48,8 +48,6 @@ A Glassmorphism download landing page is included in [`docs/index.html`](docs/in
 # 1. Decode the included debug keystore (matches registered Firebase SHA-1)
 base64 -d debug.keystore.base64 > debug.keystore
 
-# 2. Build the installable APK
-./gradlew assembleDebug
+# 2. Build the installable APK and refresh downloads/PrivateConnect.apk
+./gradlew assembleDebug syncGithubApk
 ```
-
-The compiled APK will be generated at `app/build/outputs/apk/debug/app-debug.apk`.

@@ -122,14 +122,14 @@
     <h1>PrivateConnect</h1>
     <p class="tagline">Chat Freely. Stay Private.</p>
     <p class="desc">
-      Download the official Android APK directly from GitHub Releases. Sign in with Google without exposing your Gmail address or phone number to other users.
+      Download the official Android APK directly from this repository. Sign in with Google without exposing your Gmail address or phone number to other users.
     </p>
 
-    <a id="downloadApkBtn" class="btn-primary" href="../releases/latest/download/PrivateConnect.apk">
+    <a id="downloadApkBtn" class="btn-primary" href="../downloads/PrivateConnect.apk?raw=true">
       Download PrivateConnect.apk
     </a>
     <a id="releasesPageBtn" class="btn-secondary" href="../releases/latest">
-      View All GitHub Releases
+      View GitHub Releases
     </a>
 
     <div class="steps">
@@ -139,7 +139,7 @@
       3. Sign in with Google and claim your unique <strong>@username</strong>.
     </div>
 
-    <p class="meta">Requires Android 7.0 (API 24) or higher • Built via GitHub Actions</p>
+    <p class="meta">Requires Android 7.0 (API 24) or higher • APK size ~27 MB</p>
   </main>
 
   <script>
@@ -155,9 +155,9 @@
       }
       if (repo) {
         document.getElementById("downloadApkBtn").href =
-          "https://github.com/" + repo + "/releases/latest/download/PrivateConnect.apk";
+          "https://github.com/" + repo + "/raw/HEAD/downloads/PrivateConnect.apk";
         document.getElementById("releasesPageBtn").href =
-          "https://github.com/" + repo + "/releases/latest";
+          "https://github.com/" + repo + "/releases";
       }
     })();
   </script>

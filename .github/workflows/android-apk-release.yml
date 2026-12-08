@@ -45,7 +45,9 @@ jobs:
 
       - name: Prepare downloadable APK asset
         run: |
+          mkdir -p downloads
           cp app/build/outputs/apk/debug/app-debug.apk PrivateConnect.apk
+          cp app/build/outputs/apk/debug/app-debug.apk downloads/PrivateConnect.apk
           ls -lh PrivateConnect.apk
 
       - name: Build Release APK (if upload keystore secrets are configured)
@@ -66,7 +68,7 @@ jobs:
           path: PrivateConnect*.apk
           retention-days: 90
 
-      - name: Publish Direct Download on Latest GitHub Release
+      - name: Publish Direct Download on GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -86,17 +88,4 @@ jobs:
             gh release create "$RELEASE_TAG" $ASSETS \
               --title "PrivateConnect (${RELEASE_TAG})" \
               --notes "Direct Android APK download for PrivateConnect. Tap **PrivateConnect.apk** below to download and install on Android 7.0+."
-          fi
-
-      - name: Update README direct download link with repository path
-        if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' }}
-        continue-on-error: true
-        run: |
-          if grep -q "OWNER/REPO" README.md; then
-            sed -i "s|OWNER/REPO|${{ github.repository }}|g" README.md
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add README.md
-            git diff --cached --quiet || git commit -m "docs: configure direct APK download URL [skip ci]"
-            git push
           fi
