@@ -293,7 +293,7 @@ test("Statuses and CallSessions enforce audience/participant isolation and termi
   );
   await assertFails(carolDb.collection("statuses").doc("st_1").get());
 
-  // Call session with terminal state lock
+  // Call session starts as 'calling' until recipient ACK switches it to 'ringing'
   await assertSucceeds(
     aliceDb.collection("call_sessions").doc("call_1").set({
       callerId: ALICE_UID,
@@ -301,11 +301,48 @@ test("Statuses and CallSessions enforce audience/participant isolation and termi
       callerDisplayName: "Alice",
       participantUids: [ALICE_UID, BOB_UID],
       callType: "video",
-      status: "ringing",
+      status: "calling",
       mutedUids: [],
       cameraOffUids: [],
+      ringingByUids: [],
+      offerSdp: "v=0\r\no=- 12345 2 IN IP4 127.0.0.1\r\n",
       createdAt: now,
       updatedAt: now,
+    })
+  );
+
+  // Recipient online ACK -> ringing
+  await assertSucceeds(
+    bobDb.collection("call_sessions").doc("call_1").update({
+      status: "ringing",
+      ringingByUids: [BOB_UID],
+      updatedAt: new Date(Date.now() - 2000),
+    })
+  );
+
+  // Recipient ICE candidate create/list succeeds; outsider Carol denied
+  await assertSucceeds(
+    bobDb.collection("call_sessions").doc("call_1").collection("candidates").doc("cand_1").set({
+      senderId: BOB_UID,
+      sdpMid: "0",
+      sdpMLineIndex: 0,
+      candidate: "candidate:1 1 UDP 2122252543 192.0.2.1 50000 typ host",
+      createdAt: now,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("call_sessions").doc("call_1").collection("candidates").get()
+  );
+  await assertFails(
+    carolDb.collection("call_sessions").doc("call_1").collection("candidates").get()
+  );
+
+  // Recipient accepts with answerSdp -> connected
+  await assertSucceeds(
+    bobDb.collection("call_sessions").doc("call_1").update({
+      status: "connected",
+      answerSdp: "v=0\r\no=- 67890 2 IN IP4 127.0.0.1\r\n",
+      updatedAt: new Date(Date.now() - 1500),
     })
   );
 

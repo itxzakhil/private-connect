@@ -91,6 +91,7 @@ service cloud.firestore {
              data.onlineStatus is string &&
              data.onlineStatus in ['online', 'offline', 'hidden'] &&
              (!('lastSeenText' in data) || (data.lastSeenText is string && data.lastSeenText.size() <= 64)) &&
+             (!('lastSeenAt' in data) || (data.lastSeenAt is timestamp && data.lastSeenAt <= request.time)) &&
              (!('profilePhotoVisibility' in data) || isValidVisibility(data.profilePhotoVisibility)) &&
              (!('aboutVisibility' in data) || isValidVisibility(data.aboutVisibility)) &&
              data.createdAt is timestamp &&
@@ -342,16 +343,34 @@ service cloud.firestore {
              data.participantUids.size() <= 20 &&
              data.participantUids[0] is string &&
              data.callType in ['audio', 'video', 'group_audio', 'group_video'] &&
-             data.status in ['ringing', 'connected', 'ended', 'declined'] &&
+             data.status in ['calling', 'ringing', 'connected', 'ended', 'declined', 'missed'] &&
              data.mutedUids is list &&
              data.mutedUids.size() <= 20 &&
              (data.mutedUids.size() == 0 || data.mutedUids[0] is string) &&
              data.cameraOffUids is list &&
              data.cameraOffUids.size() <= 20 &&
              (data.cameraOffUids.size() == 0 || data.cameraOffUids[0] is string) &&
+             (!('ringingByUids' in data) || (data.ringingByUids is list && data.ringingByUids.size() <= 20 && (data.ringingByUids.size() == 0 || data.ringingByUids[0] is string))) &&
+             (!('offerSdp' in data) || (data.offerSdp is string && data.offerSdp.size() <= 20000)) &&
+             (!('answerSdp' in data) || (data.answerSdp is string && data.answerSdp.size() <= 20000)) &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp &&
              data.updatedAt <= request.time;
+    }
+
+    function isValidIceCandidate(data) {
+      return isValidId(data.senderId) &&
+             data.senderId == request.auth.uid &&
+             data.sdpMid is string &&
+             data.sdpMid.size() <= 64 &&
+             data.sdpMLineIndex is int &&
+             data.sdpMLineIndex >= 0 &&
+             data.sdpMLineIndex <= 32 &&
+             data.candidate is string &&
+             data.candidate.size() >= 1 &&
+             data.candidate.size() <= 4096 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
     }
 
     // 3. Collection Rules
@@ -449,7 +468,7 @@ service cloud.firestore {
                        isValidId(userId) &&
                        request.auth.uid == userId &&
                        incoming().keys().hasAll(['userId', 'username', 'displayName', 'privateId', 'identityPublicKey', 'keyFingerprint', 'onlineStatus', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'username', 'displayName', 'privateId', 'bio', 'avatarThumb', 'avatarColorHex', 'identityPublicKey', 'keyFingerprint', 'onlineStatus', 'lastSeenText', 'profilePhotoVisibility', 'aboutVisibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'displayName', 'privateId', 'bio', 'avatarThumb', 'avatarColorHex', 'identityPublicKey', 'keyFingerprint', 'onlineStatus', 'lastSeenText', 'lastSeenAt', 'profilePhotoVisibility', 'aboutVisibility', 'createdAt', 'updatedAt']) &&
                        incoming().createdAt <= request.time &&
                        isValidPublicProfile(incoming());
 
@@ -460,7 +479,7 @@ service cloud.firestore {
                        incoming().userId == existing().userId &&
                        incoming().privateId == existing().privateId &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'bio', 'avatarThumb', 'avatarColorHex', 'identityPublicKey', 'keyFingerprint', 'onlineStatus', 'lastSeenText', 'profilePhotoVisibility', 'aboutVisibility', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'bio', 'avatarThumb', 'avatarColorHex', 'identityPublicKey', 'keyFingerprint', 'onlineStatus', 'lastSeenText', 'lastSeenAt', 'profilePhotoVisibility', 'aboutVisibility', 'updatedAt']);
 
       allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
     }
@@ -616,20 +635,41 @@ service cloud.firestore {
                        incoming().callerId == request.auth.uid &&
                        request.auth.uid in incoming().participantUids &&
                        incoming().keys().hasAll(['callerId', 'callerUsername', 'callerDisplayName', 'participantUids', 'callType', 'status', 'mutedUids', 'cameraOffUids', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['callerId', 'callerUsername', 'callerDisplayName', 'participantUids', 'callType', 'status', 'mutedUids', 'cameraOffUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['callerId', 'callerUsername', 'callerDisplayName', 'participantUids', 'callType', 'status', 'mutedUids', 'cameraOffUids', 'ringingByUids', 'offerSdp', 'answerSdp', 'createdAt', 'updatedAt']) &&
                        incoming().createdAt <= request.time &&
                        isValidCallSession(incoming());
 
       allow update: if isSignedIn() &&
                        isValidId(callId) &&
                        request.auth.uid in existing().participantUids &&
-                       !(existing().status in ['ended', 'declined']) &&
+                       !(existing().status in ['ended', 'declined', 'missed']) &&
                        isValidCallSession(incoming()) &&
                        incoming().callerId == existing().callerId &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'mutedUids', 'cameraOffUids', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'mutedUids', 'cameraOffUids', 'ringingByUids', 'offerSdp', 'answerSdp', 'updatedAt']);
 
       allow delete: if isSignedIn() && isValidId(callId) && existing().callerId == request.auth.uid;
+
+      match /candidates/{candidateId} {
+        allow get, list: if isSignedIn() &&
+                              isValidId(callId) &&
+                              exists(/databases/$(database)/documents/call_sessions/$(callId)) &&
+                              request.auth.uid in get(/databases/$(database)/documents/call_sessions/$(callId)).data.participantUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(callId) &&
+                         isValidId(candidateId) &&
+                         incoming().keys().hasAll(['senderId', 'sdpMid', 'sdpMLineIndex', 'candidate', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderId', 'sdpMid', 'sdpMLineIndex', 'candidate', 'createdAt']) &&
+                         isValidIceCandidate(incoming()) &&
+                         exists(/databases/$(database)/documents/call_sessions/$(callId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/call_sessions/$(callId)).data.participantUids;
+
+        allow delete: if isSignedIn() &&
+                         isValidId(callId) &&
+                         isValidId(candidateId) &&
+                         existing().senderId == request.auth.uid;
+      }
     }
   }
 }

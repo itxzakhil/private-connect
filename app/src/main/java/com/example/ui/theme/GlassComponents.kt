@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -77,7 +78,7 @@ fun GlassBackground(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(MidnightPrimary, MidnightSecondary, MidnightPrimary)
+                    colors = listOf(Color(0xFF070B1A), MidnightSecondary, Color(0xFF090F22))
                 )
             )
     ) {
@@ -87,28 +88,43 @@ fun GlassBackground(
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(0.24f),
+                    .alpha(0.30f),
                 contentScale = ContentScale.Crop
             )
         }
         Canvas(modifier = Modifier.fillMaxSize()) {
+            // Top-left luminous purple orb
+            val p1 = Offset(size.width * (0.14f + 0.16f * shift), size.height * (0.12f + 0.05f * shift))
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(GlassPurple.copy(alpha = 0.28f), Color.Transparent),
-                    center = Offset(size.width * (0.2f + 0.12f * shift), size.height * 0.16f),
-                    radius = size.width * 0.65f
+                    colors = listOf(GlassPurple.copy(alpha = 0.42f), Color.Transparent),
+                    center = p1,
+                    radius = size.width * 0.72f
                 ),
-                center = Offset(size.width * (0.2f + 0.12f * shift), size.height * 0.16f),
-                radius = size.width * 0.65f
+                center = p1,
+                radius = size.width * 0.72f
             )
+            // Bottom-right luminous cyan orb
+            val p2 = Offset(size.width * (0.86f - 0.18f * shift), size.height * (0.80f - 0.08f * shift))
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(GlassCyan.copy(alpha = 0.22f), Color.Transparent),
-                    center = Offset(size.width * (0.82f - 0.14f * shift), size.height * 0.78f),
-                    radius = size.width * 0.6f
+                    colors = listOf(GlassCyan.copy(alpha = 0.34f), Color.Transparent),
+                    center = p2,
+                    radius = size.width * 0.68f
                 ),
-                center = Offset(size.width * (0.82f - 0.14f * shift), size.height * 0.78f),
-                radius = size.width * 0.6f
+                center = p2,
+                radius = size.width * 0.68f
+            )
+            // Mid accent emerald prism orb for liquid-glass depth
+            val p3 = Offset(size.width * (0.50f + 0.18f * (1f - shift)), size.height * 0.44f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(EmeraldSecure.copy(alpha = 0.14f), Color.Transparent),
+                    center = p3,
+                    radius = size.width * 0.48f
+                ),
+                center = p3,
+                radius = size.width * 0.48f
             )
         }
         content()
@@ -126,9 +142,23 @@ fun GlassCard(
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     val borderBrush = if (highlightBorder) {
-        Brush.linearGradient(listOf(GlassPurple.copy(alpha = 0.75f), GlassBorder, GlassCyan.copy(alpha = 0.75f)))
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.55f),
+                GlassCyan.copy(alpha = 0.72f),
+                GlassPurple.copy(alpha = 0.62f),
+                Color.White.copy(alpha = 0.22f)
+            )
+        )
     } else {
-        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.26f), GlassBorder, GlassCyan.copy(alpha = 0.18f)))
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.34f),
+                GlassBorder,
+                GlassCyan.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.08f)
+            )
+        )
     }
 
     val clickableModifier = if (onClick != null) {
@@ -143,15 +173,113 @@ fun GlassCard(
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        backgroundColor.copy(alpha = (backgroundColor.alpha + 0.04f).coerceAtMost(0.42f)),
-                        MidnightSecondary.copy(alpha = 0.48f)
+                        Color.White.copy(alpha = (backgroundColor.alpha + 0.07f).coerceAtMost(0.24f)),
+                        backgroundColor.copy(alpha = (backgroundColor.alpha + 0.02f).coerceAtMost(0.28f)),
+                        MidnightSecondary.copy(alpha = 0.36f)
                     )
                 )
             )
             .border(width = 1.dp, brush = borderBrush, shape = shape)
-            .then(clickableModifier),
-        content = content
-    )
+            .then(clickableModifier)
+    ) {
+        // Subtle specular top-edge glass shimmer line
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .align(Alignment.TopCenter)
+                .padding(horizontal = cornerRadius * 0.6f)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = if (highlightBorder) 0.52f else 0.32f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        content()
+    }
+}
+
+@Composable
+fun GlassPillBadge(
+    text: String,
+    accentColor: Color,
+    icon: ImageVector? = null,
+    showDot: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(accentColor.copy(alpha = 0.22f), Color(0x1EFFFFFF))
+                )
+            )
+            .border(1.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        if (showDot) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(accentColor)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+        Text(
+            text = text,
+            color = accentColor,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+fun GlassCircleButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 54.dp,
+    tint: Color = Color.White,
+    containerBrush: Brush = Brush.linearGradient(
+        listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.08f))
+    ),
+    borderColor: Color = Color.White.copy(alpha = 0.36f)
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(containerBrush)
+            .border(1.dp, borderColor, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size((size.value * 0.44f).dp.coerceIn(18.dp, 28.dp))
+        )
+    }
 }
 
 @Composable
@@ -198,7 +326,7 @@ fun GlassPrimaryButton(
                     Brush.horizontalGradient(listOf(GlassPurple.copy(alpha = 0.35f), GlassCyan.copy(alpha = 0.35f)))
                 }
             )
-            .border(1.dp, Color.White.copy(alpha = 0.30f), shape)
+            .border(1.dp, Color.White.copy(alpha = 0.36f), shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
@@ -258,8 +386,8 @@ fun GlassTextField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = TextPrimary,
             unfocusedTextColor = TextPrimary,
-            focusedContainerColor = Color(0x18FFFFFF),
-            unfocusedContainerColor = Color(0x10FFFFFF),
+            focusedContainerColor = Color(0x20FFFFFF),
+            unfocusedContainerColor = Color(0x14FFFFFF),
             focusedBorderColor = GlassCyan,
             unfocusedBorderColor = GlassBorder,
             errorBorderColor = CrimsonDanger,
@@ -301,7 +429,7 @@ fun UserAvatar(
                         listOf(parsedColor, GlassCyan.copy(alpha = 0.85f))
                     )
                 )
-                .border(1.5.dp, Color.White.copy(alpha = 0.30f), CircleShape),
+                .border(1.5.dp, Color.White.copy(alpha = 0.36f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             if (bitmap != null) {
@@ -339,26 +467,10 @@ fun EncryptionBadge(
     label: String = "E2EE Verified",
     modifier: Modifier = Modifier
 ) {
-    Row(
+    GlassPillBadge(
+        text = label,
+        accentColor = EmeraldSecure,
+        icon = Icons.Filled.Lock,
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(EmeraldSecure.copy(alpha = 0.14f))
-            .border(1.dp, EmeraldSecure.copy(alpha = 0.45f), RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Lock,
-            contentDescription = null,
-            tint = EmeraldSecure,
-            modifier = Modifier.size(12.dp)
-        )
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(
-            text = label,
-            color = EmeraldSecure,
-            style = MaterialTheme.typography.labelSmall
-        )
-    }
+    )
 }

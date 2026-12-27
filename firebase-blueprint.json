@@ -50,6 +50,7 @@
         "keyFingerprint": { "type": "string" },
         "onlineStatus": { "type": "string", "enum": ["online", "offline", "hidden"] },
         "lastSeenText": { "type": "string" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
         "profilePhotoVisibility": { "type": "string", "enum": ["everyone", "contacts", "nobody"] },
         "aboutVisibility": { "type": "string", "enum": ["everyone", "contacts", "nobody"] },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -263,13 +264,29 @@
         "callerDisplayName": { "type": "string" },
         "participantUids": { "type": "array" },
         "callType": { "type": "string", "enum": ["audio", "video", "group_audio", "group_video"] },
-        "status": { "type": "string", "enum": ["ringing", "connected", "ended", "declined"] },
+        "status": { "type": "string", "enum": ["calling", "ringing", "connected", "ended", "declined", "missed"] },
         "mutedUids": { "type": "array" },
         "cameraOffUids": { "type": "array" },
+        "ringingByUids": { "type": "array" },
+        "offerSdp": { "type": "string" },
+        "answerSdp": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["callerId", "callerUsername", "callerDisplayName", "participantUids", "callType", "status", "mutedUids", "cameraOffUids", "createdAt", "updatedAt"]
+    },
+    "IceCandidateRecord": {
+      "title": "IceCandidateRecord",
+      "description": "WebRTC ICE candidate exchanged between call participants.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "sdpMid": { "type": "string" },
+        "sdpMLineIndex": { "type": "integer" },
+        "candidate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "sdpMid", "sdpMLineIndex", "candidate", "createdAt"]
     }
   },
   "firestore": {
@@ -328,6 +345,10 @@
     "/call_sessions/{callId}": {
       "schema": { "$ref": "#/entities/CallSession" },
       "description": "Real-time call signaling sessions."
+    },
+    "/call_sessions/{callId}/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/IceCandidateRecord" },
+      "description": "Participant-only WebRTC ICE candidates for peer-to-peer audio/video calls."
     }
   }
 }

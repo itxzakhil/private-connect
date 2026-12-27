@@ -106,6 +106,7 @@ fun HomeDashboardScreen(
     statuses: List<StatusUpdate>,
     callHistory: List<CallRecord>,
     activeCallSessions: List<CallSession>,
+    isDeviceOnline: Boolean,
     onOpenChat: (String) -> Unit,
     onOpenContactsDiscovery: () -> Unit,
     onCreateGroup: (title: String, description: String, members: List<ContactEntry>, colorHex: String) -> Unit,
@@ -139,7 +140,9 @@ fun HomeDashboardScreen(
         conversations.count { account.userId in it.archivedBy }
     }
     val incomingRingingCall = remember(activeCallSessions, account.userId) {
-        activeCallSessions.firstOrNull { it.status == "ringing" && it.callerId != account.userId }
+        activeCallSessions.firstOrNull {
+            (it.status == "ringing" || it.status == "calling") && it.callerId != account.userId
+        }
     }
 
     GlassBackground {
@@ -247,6 +250,7 @@ fun HomeDashboardScreen(
                         2 -> CallsTabContent(
                             contacts = contacts,
                             callHistory = callHistory,
+                            isDeviceOnline = isDeviceOnline,
                             onStartCallWithContact = onStartCallWithContact
                         )
                         else -> SettingsTabContent(

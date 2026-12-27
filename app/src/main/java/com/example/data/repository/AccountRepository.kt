@@ -502,6 +502,52 @@ class AccountRepository(
         }
     }
 
+    fun observePublicProfile(targetUid: String): Flow<PublicProfile?> = flow {
+        val uid = requireUserId()
+        val docRef = db.collection("public_profiles").document(targetUid)
+        emitAll(
+            docRef.snapshots()
+                .map { snapshot ->
+                    snapshot.toObject(PublicProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val toLog = firestoreError ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.GET, docRef.path)
+                    }
+                    emit(null)
+                }
+        )
+    }
+
+    suspend fun updatePresenceHeartbeat(online: Boolean, hideOnlineStatus: Boolean = false) {
+        val uid = auth.currentUser?.uid ?: return
+        runCatching {
+            val statusStr = when {
+                hideOnlineStatus -> "hidden"
+                online -> "online"
+                else -> "offline"
+            }
+            val lastSeenStr = when {
+                hideOnlineStatus -> ""
+                online -> "Online"
+                else -> "Offline"
+            }
+            db.collection("public_profiles").document(uid).update(
+                mapOf(
+                    "onlineStatus" to statusStr,
+                    "lastSeenText" to lastSeenStr,
+                    "lastSeenAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        }
+    }
+
     suspend fun deleteAccount(account: UserAccount): Result<Unit> {
         val user = auth.currentUser ?: return Result.failure(IllegalStateException("Not signed in"))
         val uid = user.uid

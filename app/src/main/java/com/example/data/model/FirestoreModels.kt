@@ -53,6 +53,7 @@ data class PublicProfile(
     val keyFingerprint: String = "",
     val onlineStatus: String = "online",
     val lastSeenText: String = "",
+    @ServerTimestamp val lastSeenAt: Timestamp? = null,
     val profilePhotoVisibility: String = "contacts",
     val aboutVisibility: String = "contacts",
     @ServerTimestamp val createdAt: Timestamp? = null,
@@ -220,11 +221,25 @@ data class CallSession(
     val callerDisplayName: String = "",
     val participantUids: List<String> = emptyList(),
     val callType: String = "audio",
-    val status: String = "ringing",
+    val status: String = "calling",
     val mutedUids: List<String> = emptyList(),
     val cameraOffUids: List<String> = emptyList(),
+    val ringingByUids: List<String> = emptyList(),
+    val offerSdp: String? = null,
+    val answerSdp: String? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class IceCandidateRecord(
+    @DocumentId val id: String = "",
+    val senderId: String = "",
+    val sdpMid: String = "",
+    val sdpMLineIndex: Int = 0,
+    val candidate: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
 )
 
 data class LocalAppPreferences(

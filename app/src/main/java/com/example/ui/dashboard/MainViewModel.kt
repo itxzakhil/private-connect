@@ -5,10 +5,12 @@ import android.util.Log
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.calls.NetworkAndPresenceMonitor
 import com.example.data.crypto.CryptoManager
 import com.example.data.model.BlockedEntry
 import com.example.data.model.CallRecord
 import com.example.data.model.CallSession
+import com.example.data.model.IceCandidateRecord
 import com.example.data.model.ChatRequest
 import com.example.data.model.ContactEntry
 import com.example.data.model.Conversation
@@ -37,6 +39,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 sealed interface UiState<out T> {
@@ -50,8 +55,13 @@ class MainViewModel(
     private val accountRepo: AccountRepository,
     private val messagingRepo: MessagingRepository,
     private val socialCallRepo: SocialAndCallRepository,
-    val cryptoManager: CryptoManager
+    val cryptoManager: CryptoManager,
+    private val networkMonitor: NetworkAndPresenceMonitor
 ) : ViewModel() {
+
+    val isDeviceOnline: StateFlow<Boolean> = networkMonitor.isOnline
+    private var presenceJob: Job? = null
+    private val acknowledgedCallIds = mutableSetOf<String>()
 
     private val _busyMessage = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _busyMessage.asStateFlow()
@@ -141,6 +151,7 @@ class MainViewModel(
             .asUiState("Messages", "Failed to load encrypted messages")
 
     init {
+        networkMonitor.start()
         viewModelScope.launch {
             val user = Firebase.auth.currentUser
             if (user != null && user.uid == currentUserId) {
@@ -148,6 +159,64 @@ class MainViewModel(
                     .onFailure { e -> _actionError.value = e.localizedMessage }
             }
         }
+        // Automatically ACK incoming "calling" sessions to "ringing" when device internet is ON.
+        viewModelScope.launch {
+            callSessionsState.collect { state ->
+                if (state is UiState.Success && isDeviceOnline.value) {
+                    state.data.forEach { session ->
+                        if (session.callerId != currentUserId &&
+                            session.status == "calling" &&
+                            acknowledgedCallIds.add(session.id)
+                        ) {
+                            socialCallRepo.acknowledgeIncomingCall(session)
+                        }
+                    }
+                }
+            }
+        }
+        // Also retry acknowledging any waiting incoming calls the moment internet turns back ON.
+        viewModelScope.launch {
+            isDeviceOnline.collect { online ->
+                if (online) {
+                    val sessions = (callSessionsState.value as? UiState.Success)?.data.orEmpty()
+                    sessions.forEach { session ->
+                        if (session.callerId != currentUserId && session.status == "calling") {
+                            socialCallRepo.acknowledgeIncomingCall(session)
+                        }
+                    }
+                    val hideStatus = (accountState.value as? UiState.Success)?.data?.onlineStatusVisibility == "nobody"
+                    accountRepo.updatePresenceHeartbeat(online = true, hideOnlineStatus = hideStatus)
+                }
+            }
+        }
+    }
+
+    fun startPresenceHeartbeat() {
+        presenceJob?.cancel()
+        presenceJob = viewModelScope.launch {
+            while (isActive) {
+                val hideStatus = (accountState.value as? UiState.Success)?.data?.onlineStatusVisibility == "nobody"
+                if (isDeviceOnline.value) {
+                    accountRepo.updatePresenceHeartbeat(online = true, hideOnlineStatus = hideStatus)
+                }
+                delay(15_000L)
+            }
+        }
+    }
+
+    fun stopPresenceHeartbeat() {
+        presenceJob?.cancel()
+        presenceJob = null
+        viewModelScope.launch {
+            val hideStatus = (accountState.value as? UiState.Success)?.data?.onlineStatusVisibility == "nobody"
+            accountRepo.updatePresenceHeartbeat(online = false, hideOnlineStatus = hideStatus)
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        presenceJob?.cancel()
+        networkMonitor.stop()
     }
 
     fun selectConversation(conversationId: String?) {
@@ -516,25 +585,57 @@ class MainViewModel(
         viewModelScope.launch { socialCallRepo.updateCallStatus(callId, "connected") }
     }
 
+    fun acknowledgeIncomingCall(session: CallSession) {
+        viewModelScope.launch { socialCallRepo.acknowledgeIncomingCall(session) }
+    }
+
+    fun sendCallOffer(callId: String, sdp: String) {
+        viewModelScope.launch { socialCallRepo.updateCallSdpOffer(callId, sdp) }
+    }
+
+    fun sendCallAnswer(callId: String, sdp: String) {
+        viewModelScope.launch { socialCallRepo.updateCallSdpAnswer(callId, sdp) }
+    }
+
+    fun sendIceCandidate(callId: String, sdpMid: String, sdpMLineIndex: Int, candidate: String) {
+        viewModelScope.launch { socialCallRepo.addIceCandidate(callId, sdpMid, sdpMLineIndex, candidate) }
+    }
+
+    fun observeIceCandidates(callId: String): Flow<List<IceCandidateRecord>> =
+        socialCallRepo.observeIceCandidates(callId)
+
+    fun observePeerProfile(peerUid: String): Flow<PublicProfile?> =
+        accountRepo.observePublicProfile(peerUid)
+
     fun endOrDeclineCall(
         session: CallSession,
         peerUsername: String,
         peerDisplayName: String,
         decline: Boolean,
-        durationSeconds: Long
+        durationSeconds: Long,
+        missed: Boolean = false
     ) {
         viewModelScope.launch {
-            val status = if (decline) "declined" else "ended"
+            val status = when {
+                missed -> "missed"
+                decline -> "declined"
+                else -> "ended"
+            }
             socialCallRepo.updateCallStatus(session.id, status)
             val peerUid = session.participantUids.firstOrNull { it != currentUserId } ?: session.callerId
-            val direction = if (session.callerId == currentUserId) "outgoing" else if (decline) "missed" else "incoming"
+            val direction = when {
+                missed -> "missed"
+                session.callerId == currentUserId -> "outgoing"
+                decline -> "missed"
+                else -> "incoming"
+            }
             socialCallRepo.logCallHistory(
                 peerUid = peerUid,
                 peerUsername = peerUsername,
                 peerDisplayName = peerDisplayName,
                 callType = session.callType,
                 direction = direction,
-                status = if (decline) "declined" else "completed",
+                status = if (missed) "missed" else if (decline) "declined" else "completed",
                 durationSeconds = durationSeconds
             )
         }

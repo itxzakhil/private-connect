@@ -38,7 +38,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -46,8 +49,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.data.calls.NetworkAndPresenceMonitor
 import com.example.data.crypto.CryptoManager
 import com.example.data.repository.AccountRepository
 import com.example.data.repository.MessagingRepository
@@ -58,6 +63,7 @@ import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.OnboardingFlowScreen
 import com.example.ui.auth.SplashScreen
 import com.example.ui.calls.CallSessionScreen
+import com.example.ui.calls.IncomingCallOverlay
 import com.example.ui.chat.ChatDetailScreen
 import com.example.ui.contacts.ContactsDiscoveryScreen
 import com.example.ui.dashboard.HomeDashboardScreen
@@ -157,16 +163,33 @@ private fun AuthenticatedPrivateConnectApp(
                 }
                 val db = FirebaseFirestore.getInstance(app.getString(R.string.firestore_database_id))
                 val crypto = CryptoManager(app)
+                val networkMonitor = NetworkAndPresenceMonitor(app)
                 MainViewModel(
                     currentUserId = currentUserId,
                     accountRepo = AccountRepository(db, crypto, app),
                     messagingRepo = MessagingRepository(db, crypto),
                     socialCallRepo = SocialAndCallRepository(db),
-                    cryptoManager = crypto
+                    cryptoManager = crypto,
+                    networkMonitor = networkMonitor
                 )
             }
         }
     )
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> viewModel.startPresenceHeartbeat()
+                Lifecycle.Event.ON_STOP -> viewModel.stopPresenceHeartbeat()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     val accountState by viewModel.accountState.collectAsStateWithLifecycle()
     val localPrefs by viewModel.localPrefs.collectAsStateWithLifecycle()
@@ -251,6 +274,7 @@ private fun AuthenticatedPrivateConnectApp(
                     val callHistoryState by viewModel.callHistoryState.collectAsStateWithLifecycle()
                     val activeMessagesState by viewModel.activeMessagesState.collectAsStateWithLifecycle()
                     val startedCallSession by viewModel.startedCallSession.collectAsStateWithLifecycle()
+                    val isDeviceOnline by viewModel.isDeviceOnline.collectAsStateWithLifecycle()
 
                     val conversations = (conversationsState as? UiState.Success)?.data ?: emptyList()
                     val contacts = (contactsState as? UiState.Success)?.data ?: emptyList()
@@ -263,7 +287,18 @@ private fun AuthenticatedPrivateConnectApp(
                     val callHistory = (callHistoryState as? UiState.Success)?.data ?: emptyList()
 
                     val navController = rememberNavController()
+                    val navBackStackEntry by navController.currentBackStackEntryAsState()
+                    val currentRoute = navBackStackEntry?.destination?.route
 
+                    val incomingCallForOverlay = remember(callSessions, account.userId, currentRoute) {
+                        if (currentRoute?.startsWith("call/") == true) null
+                        else callSessions.firstOrNull {
+                            it.callerId != account.userId &&
+                                (it.status == "ringing" || it.status == "calling")
+                        }
+                    }
+
+                    Box(modifier = Modifier.fillMaxSize()) {
                     NavHost(navController = navController, startDestination = "dashboard") {
                         composable("dashboard") {
                             HomeDashboardScreen(
@@ -275,6 +310,7 @@ private fun AuthenticatedPrivateConnectApp(
                                 statuses = statuses,
                                 callHistory = callHistory,
                                 activeCallSessions = callSessions,
+                                isDeviceOnline = isDeviceOnline,
                                 onOpenChat = { convId ->
                                     viewModel.selectConversation(convId)
                                     navController.navigate("chat/$convId")
@@ -459,28 +495,62 @@ private fun AuthenticatedPrivateConnectApp(
                             } else {
                                 val peerUid = session.participantUids.firstOrNull { it != account.userId } ?: session.callerId
                                 val peerContact = contacts.firstOrNull { it.contactUid == peerUid }
+                                val peerProfileFlow = remember(peerUid) { viewModel.observePeerProfile(peerUid) }
+                                val peerProfile by peerProfileFlow.collectAsStateWithLifecycle(initialValue = null)
+                                val iceCandidatesFlow = remember(session.id) { viewModel.observeIceCandidates(session.id) }
                                 CallSessionScreen(
                                     account = account,
                                     session = session,
-                                    peerDisplayName = peerContact?.displayName ?: session.callerDisplayName,
-                                    peerUsername = peerContact?.username ?: session.callerUsername,
+                                    peerDisplayName = peerProfile?.displayName ?: peerContact?.displayName ?: session.callerDisplayName,
+                                    peerUsername = peerProfile?.username ?: peerContact?.username ?: session.callerUsername,
+                                    peerProfile = peerProfile,
+                                    isDeviceOnline = isDeviceOnline,
+                                    iceCandidatesFlow = iceCandidatesFlow,
                                     onAccept = { viewModel.acceptCall(session.id) },
+                                    onSendOffer = { sdp -> viewModel.sendCallOffer(session.id, sdp) },
+                                    onSendAnswer = { sdp -> viewModel.sendCallAnswer(session.id, sdp) },
+                                    onSendIceCandidate = { mid, idx, cand ->
+                                        viewModel.sendIceCandidate(session.id, mid, idx, cand)
+                                    },
                                     onToggleMute = { viewModel.toggleCallMute(session) },
                                     onToggleCamera = { viewModel.toggleCallCamera(session) },
-                                    onEndCall = { decline, elapsed ->
+                                    onEndCall = { decline, elapsed, missed ->
                                         viewModel.clearStartedCallSession()
                                         viewModel.endOrDeclineCall(
                                             session = session,
-                                            peerUsername = peerContact?.username ?: session.callerUsername,
-                                            peerDisplayName = peerContact?.displayName ?: session.callerDisplayName,
+                                            peerUsername = peerProfile?.username ?: peerContact?.username ?: session.callerUsername,
+                                            peerDisplayName = peerProfile?.displayName ?: peerContact?.displayName ?: session.callerDisplayName,
                                             decline = decline,
-                                            durationSeconds = elapsed
+                                            durationSeconds = elapsed,
+                                            missed = missed
                                         )
                                         navController.popBackStack()
                                     }
                                 )
                             }
                         }
+                    }
+
+                    // Global Full-Screen Glass Incoming Call Overlay (pops up on any screen!)
+                    incomingCallForOverlay?.let { incoming ->
+                        IncomingCallOverlay(
+                            session = incoming,
+                            onAccept = {
+                                viewModel.acceptCall(incoming.id)
+                                navController.navigate("call/${incoming.id}")
+                            },
+                            onDecline = {
+                                viewModel.endOrDeclineCall(
+                                    session = incoming,
+                                    peerUsername = incoming.callerUsername,
+                                    peerDisplayName = incoming.callerDisplayName,
+                                    decline = true,
+                                    durationSeconds = 0L,
+                                    missed = false
+                                )
+                            }
+                        )
+                    }
                     }
                 }
             }

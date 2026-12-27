@@ -152,7 +152,7 @@ class SocialAndCallRepository(
                 .snapshots()
                 .map { snap ->
                     snap.toObjects(CallSession::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                        .filter { it.status == "ringing" || it.status == "connected" }
+                        .filter { it.status == "calling" || it.status == "ringing" || it.status == "connected" }
                         .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
                 }
                 .catch { error -> logAndRethrow(error, OperationType.LIST, "call_sessions", uid) }
@@ -185,15 +185,17 @@ class SocialAndCallRepository(
             return Result.failure(IllegalArgumentException("At least one recipient is required"))
         }
         return try {
+            // Starts as "calling" until recipient's online device receives it & ACKs to "ringing".
             val payload = mapOf(
                 "callerId" to uid,
                 "callerUsername" to caller.username.ifBlank { "user" },
                 "callerDisplayName" to caller.displayName,
                 "participantUids" to participants,
                 "callType" to callType,
-                "status" to "ringing",
+                "status" to "calling",
                 "mutedUids" to emptyList<String>(),
                 "cameraOffUids" to emptyList<String>(),
+                "ringingByUids" to emptyList<String>(),
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -207,7 +209,7 @@ class SocialAndCallRepository(
                     callerDisplayName = caller.displayName,
                     participantUids = participants,
                     callType = callType,
-                    status = "ringing"
+                    status = "calling"
                 )
             Result.success(created)
         } catch (e: CancellationException) {
@@ -216,6 +218,109 @@ class SocialAndCallRepository(
             handleFirestoreError(e, OperationType.CREATE, "call_sessions/$callId")
             Result.failure(e)
         }
+    }
+
+    /**
+     * Called automatically by the recipient's device when internet is ON and the call arrives.
+     * Flips status from "calling" -> "ringing" so the caller hears ringback & sees "Ringing...".
+     */
+    suspend fun acknowledgeIncomingCall(session: CallSession) {
+        val uid = auth.currentUser?.uid ?: return
+        if (session.callerId == uid) return
+        if (session.status != "calling" && uid in session.ringingByUids) return
+        runCatching {
+            val newRinging = (session.ringingByUids + uid).distinct().take(20)
+            val updates = mutableMapOf<String, Any>(
+                "ringingByUids" to newRinging,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (session.status == "calling") {
+                updates["status"] = "ringing"
+            }
+            db.collection("call_sessions").document(session.id).update(updates).await()
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
+            handleFirestoreError(e, OperationType.UPDATE, "call_sessions/${session.id}")
+        }
+    }
+
+    suspend fun updateCallSdpOffer(callId: String, sdp: String): Result<Unit> {
+        requireUserId()
+        return try {
+            db.collection("call_sessions").document(callId).update(
+                mapOf(
+                    "offerSdp" to sdp.take(20000),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "call_sessions/$callId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateCallSdpAnswer(callId: String, sdp: String): Result<Unit> {
+        requireUserId()
+        return try {
+            db.collection("call_sessions").document(callId).update(
+                mapOf(
+                    "answerSdp" to sdp.take(20000),
+                    "status" to "connected",
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "call_sessions/$callId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun addIceCandidate(
+        callId: String,
+        sdpMid: String,
+        sdpMLineIndex: Int,
+        candidate: String
+    ) {
+        val uid = auth.currentUser?.uid ?: return
+        val candId = "cand_${UUID.randomUUID().toString().replace("-", "").take(18)}"
+        runCatching {
+            db.collection("call_sessions").document(callId)
+                .collection("candidates").document(candId)
+                .set(
+                    mapOf(
+                        "senderId" to uid,
+                        "sdpMid" to sdpMid.take(64),
+                        "sdpMLineIndex" to sdpMLineIndex.coerceIn(0, 32),
+                        "candidate" to candidate.take(4096),
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
+            handleFirestoreError(e, OperationType.CREATE, "call_sessions/$callId/candidates/$candId")
+        }
+    }
+
+    fun observeIceCandidates(callId: String): Flow<List<com.example.data.model.IceCandidateRecord>> = flow {
+        val uid = requireUserId()
+        val path = "call_sessions/$callId/candidates"
+        emitAll(
+            db.collection("call_sessions").document(callId).collection("candidates")
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(
+                        com.example.data.model.IceCandidateRecord::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    )
+                }
+                .catch { error -> logAndRethrow(error, OperationType.LIST, path, uid) }
+        )
     }
 
     suspend fun updateCallStatus(callId: String, newStatus: String): Result<Unit> {

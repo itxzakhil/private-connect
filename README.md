@@ -8,7 +8,7 @@ Privacy-first Android messaging application built with Kotlin, Jetpack Compose, 
 
 ## Direct App Download (Android APK)
 
-[![Download PrivateConnect APK](https://img.shields.io/badge/Download_APK-PrivateConnect.apk_(26.8_MB)-36D9FF?style=for-the-badge&logo=android&logoColor=white)](downloads/PrivateConnect.apk?raw=true)
+[![Download PrivateConnect APK](https://img.shields.io/badge/Download_APK-PrivateConnect.apk_(67.5_MB)-36D9FF?style=for-the-badge&logo=android&logoColor=white)](downloads/PrivateConnect.apk?raw=true)
 
 - **1-Click Direct Download:** [**Download `PrivateConnect.apk`**](downloads/PrivateConnect.apk?raw=true)
 - **APK File Page (GitHub Raw Download):** [`downloads/PrivateConnect.apk`](downloads/PrivateConnect.apk)
